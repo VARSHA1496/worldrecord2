@@ -4,6 +4,7 @@ import { ScientistPlayer } from './player.js';
 import { SunlightSystem } from './sunlight.js';
 import { MirrorSystem } from './mirrors.js';
 import { ReflectionSystem } from './reflection.js';
+import { ReceiverSystem } from './receivers.js';
 
 export class PuzzleGame {
   /**
@@ -36,6 +37,10 @@ export class PuzzleGame {
       this.boardY + this.boardHeight / 2
     );
     this.reflection = new ReflectionSystem();
+    this.receivers = new ReceiverSystem(
+      CONFIG.WIDTH / 2,
+      this.boardY + this.boardHeight / 2
+    );
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
 
     // Mouse wheel support for fine mirror angle adjustment
@@ -100,6 +105,7 @@ export class PuzzleGame {
     this.sunlight.update(dt);
     this.mirrors.update(dt, this.input);
     this.reflection.update(this.mirrors.mirrors, engine.elapsedTime);
+    this.receivers.update(dt, this.reflection.segments);
     this.player.update(dt, this.input, this.colliders);
 
     const px = this.input.pointer.x;
@@ -133,6 +139,7 @@ export class PuzzleGame {
     this._drawRoomBoundaries(ctx);
     this._drawPlatforms(ctx);
     this.reflection.render(ctx, engine.elapsedTime);
+    this.receivers.render(ctx, engine.elapsedTime);
     this.mirrors.render(ctx, engine.elapsedTime);
     this._drawGroundDeck(ctx);
     this.player.render(ctx);
@@ -227,7 +234,18 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 9 — Dynamic Sunlight Reflection', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 10 — Glowing Solar Receivers', CONFIG.WIDTH / 2, 74);
+
+    // Solar receiver activation HUD (top-right)
+    ctx.textAlign = 'right';
+    ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    const done = this.receivers.activatedCount === this.receivers.totalCount;
+    ctx.fillStyle = done ? '#34d399' : '#fde047';
+    ctx.fillText(
+      `RECEIVERS: ${this.receivers.activatedCount} / ${this.receivers.totalCount}`,
+      CONFIG.WIDTH - 20,
+      26
+    );
 
     if (CONFIG.SHOW_DEBUG_HUD) {
       ctx.textAlign = 'left';
