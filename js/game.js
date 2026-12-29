@@ -65,6 +65,10 @@ export class PuzzleGame {
     this._prevHitCount = 0;
     this._mutePressed = false;
     this.currentLevel = 1;
+    this.unlockedLevel = 1;
+    this.completedLevels = new Set();
+    this.lockNoticeTimer = 0;
+    this.lockNoticeText = '';
 
     // Unlock Web Audio on first user interaction
     const unlockAudio = () => this.audio.unlock();
@@ -229,6 +233,13 @@ export class PuzzleGame {
       this.level3.update(dt, this.receivers);
       isComplete = this.level3.completed;
     }
+    if (isComplete && !this.completedLevels.has(this.currentLevel)) {
+      this.completedLevels.add(this.currentLevel);
+      this.unlockedLevel = Math.max(this.unlockedLevel, Math.min(3, this.currentLevel + 1));
+    }
+    if (this.lockNoticeTimer > 0) {
+      this.lockNoticeTimer = Math.max(0, this.lockNoticeTimer - dt);
+    }
     this.timer.update(dt, isComplete);
     this.player.update(dt, this.input, this.colliders, this.frictionZones);
     this.obstacles.update(dt, engine.elapsedTime, this.player);
@@ -256,9 +267,15 @@ export class PuzzleGame {
       ((this.currentLevel === 1 && this.level1.completed) ||
         (this.currentLevel === 2 && this.level2.completed));
     if ((key1 || key2 || key3 || enter) && !this._levelKeyPressed) {
-      if (key1) this._startLevel(1);
-      else if (key2 || (enter && this.currentLevel === 1)) this._startLevel(2);
-      else if (key3 || (enter && this.currentLevel === 2)) this._startLevel(3);
+      if (key1) {
+        this._startLevel(1);
+      } else if (key2 || (enter && this.currentLevel === 1)) {
+        if (this.unlockedLevel >= 2) this._startLevel(2);
+        else this._showLockNotice('Complete Level 1 to unlock Level 2');
+      } else if (key3 || (enter && this.currentLevel === 2)) {
+        if (this.unlockedLevel >= 3) this._startLevel(3);
+        else this._showLockNotice('Complete Level 2 to unlock Level 3');
+      }
     }
     this._levelKeyPressed = key1 || key2 || key3 || enter;
 
@@ -331,6 +348,11 @@ export class PuzzleGame {
       ctx.restore();
     }
     this._drawFooter(ctx);
+  }
+
+  _showLockNotice(text) {
+    this.lockNoticeText = text;
+    this.lockNoticeTimer = 2.0;
   }
 
   _startLevel(levelNum) {
@@ -546,10 +568,31 @@ export class PuzzleGame {
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(
-      `Phase 23 — ${levelNames[this.currentLevel]}  •  Keys [1] [2] [3]`,
+      `Phase 24 — ${levelNames[this.currentLevel]}  •  Keys [1] [2] [3]`,
       CONFIG.WIDTH / 2,
       74
     );
+
+    // Level completion & unlock progress badges
+    const pills = [1, 2, 3].map((n) => {
+      if (this.completedLevels.has(n)) return `✓ L${n}`;
+      if (n <= this.unlockedLevel) return `L${n}`;
+      return `🔒 L${n}`;
+    });
+    ctx.textAlign = 'left';
+    ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText(`PROGRESS: ${pills.join('  ')}`, 20, 94);
+
+    if (this.lockNoticeTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, this.lockNoticeTimer);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillText(`🔒 ${this.lockNoticeText}`, CONFIG.WIDTH / 2, 98);
+      ctx.restore();
+    }
 
     // Hazard hits HUD (top-left below resolution)
     if (CONFIG.SHOW_DEBUG_HUD) {
