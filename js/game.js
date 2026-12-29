@@ -80,6 +80,26 @@ export class PuzzleGame {
     // Combined solid colliders for player AABB collision resolution
     this.colliders = [...this.platforms, ...this.roomBoundaries];
 
+    // High-friction laboratory room zones (drastically reduce player sliding)
+    this.frictionZones = [
+      {
+        x: 14,
+        y: 84,
+        width: 180,
+        height: CONFIG.PLAYER.GROUND_Y - 84,
+        multiplier: 4.5,
+        label: 'HIGH FRICTION • LEFT WING',
+      },
+      {
+        x: CONFIG.WIDTH - 194,
+        y: 84,
+        width: 180,
+        height: CONFIG.PLAYER.GROUND_Y - 84,
+        multiplier: 4.5,
+        label: 'HIGH FRICTION • RIGHT WING',
+      },
+    ];
+
     this._initPlaceholderGrid();
   }
 
@@ -106,7 +126,7 @@ export class PuzzleGame {
     this.mirrors.update(dt, this.input);
     this.reflection.update(this.mirrors.mirrors, engine.elapsedTime);
     this.receivers.update(dt, this.reflection.segments);
-    this.player.update(dt, this.input, this.colliders);
+    this.player.update(dt, this.input, this.colliders, this.frictionZones);
 
     const px = this.input.pointer.x;
     const py = this.input.pointer.y;
@@ -137,6 +157,7 @@ export class PuzzleGame {
     this._drawHeader(ctx, engine);
     this._drawBoard(ctx);
     this._drawRoomBoundaries(ctx);
+    this._drawFrictionZones(ctx, engine.elapsedTime);
     this._drawPlatforms(ctx);
     this.reflection.render(ctx, engine.elapsedTime);
     this.receivers.render(ctx, engine.elapsedTime);
@@ -145,6 +166,53 @@ export class PuzzleGame {
     this.player.render(ctx);
     this.sunlight.render(ctx, engine.elapsedTime);
     this._drawFooter(ctx);
+  }
+
+  _drawFrictionZones(ctx, time) {
+    ctx.save();
+    for (const zone of this.frictionZones) {
+      const playerInside =
+        this.player.x >= zone.x &&
+        this.player.x <= zone.x + zone.width &&
+        this.player.y >= zone.y &&
+        this.player.y <= zone.y + zone.height;
+
+      const pulse = 0.08 + Math.sin(time * 3.2) * 0.03;
+      const alpha = playerInside ? pulse + 0.09 : pulse;
+
+      // Subtle amber grip-field overlay inside high-friction room
+      ctx.fillStyle = `rgba(245, 158, 11, ${alpha.toFixed(3)})`;
+      ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+
+      // Textured high-grip floor strip along the bottom
+      const stripY = CONFIG.PLAYER.GROUND_Y - 8;
+      ctx.fillStyle = playerInside
+        ? 'rgba(245, 158, 11, 0.85)'
+        : 'rgba(245, 158, 11, 0.45)';
+      ctx.fillRect(zone.x, stripY, zone.width, 8);
+
+      // Diagonal hazard/grip ticks
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let gx = zone.x + 6; gx < zone.x + zone.width; gx += 14) {
+        ctx.moveTo(gx, stripY + 8);
+        ctx.lineTo(gx + 6, stripY);
+      }
+      ctx.stroke();
+
+      // Room friction badge
+      ctx.fillStyle = playerInside ? '#fde68a' : '#f59e0b';
+      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        playerInside ? 'HIGH FRICTION ACTIVE' : 'HIGH FRICTION ZONE',
+        zone.x + zone.width / 2,
+        CONFIG.PLAYER.GROUND_Y - 22
+      );
+    }
+    ctx.restore();
   }
 
   _drawRoomBoundaries(ctx) {
@@ -234,7 +302,17 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 10 — Glowing Solar Receivers', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 11 — High-Friction Laboratory Rooms', CONFIG.WIDTH / 2, 74);
+
+    // Friction status indicator HUD (top-right, below receivers counter)
+    ctx.textAlign = 'right';
+    ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = this.player.inHighFriction ? '#f59e0b' : '#38bdf8';
+    ctx.fillText(
+      `FRICTION: ${this.player.inHighFriction ? 'HIGH (4.5×)' : 'NORMAL'}`,
+      CONFIG.WIDTH - 20,
+      44
+    );
 
     // Solar receiver activation HUD (top-right)
     ctx.textAlign = 'right';

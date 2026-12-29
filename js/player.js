@@ -21,6 +21,8 @@ export class ScientistPlayer {
     this.jumpWasPressed = false;
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
+    this.inHighFriction = false;
+    this.frictionFactor = 1;
   }
 
   /**
@@ -40,9 +42,25 @@ export class ScientistPlayer {
    * @param {number} dt
    * @param {import('./input.js').InputManager} input
    * @param {Array<{x: number, y: number, width: number, height: number}>} [colliders]
+   * @param {Array<{x: number, y: number, width: number, height: number, multiplier: number, label: string}>} [frictionZones]
    */
-  update(dt, input, colliders = []) {
+  update(dt, input, colliders = [], frictionZones = []) {
     const p = CONFIG.PLAYER;
+
+    // Detect if the scientist is currently inside a high-friction lab room
+    this.inHighFriction = false;
+    this.frictionFactor = 1;
+    for (const zone of frictionZones) {
+      if (
+        this.x >= zone.x &&
+        this.x <= zone.x + zone.width &&
+        this.y >= zone.y &&
+        this.y <= zone.y + zone.height
+      ) {
+        this.inHighFriction = true;
+        this.frictionFactor = Math.max(this.frictionFactor, zone.multiplier);
+      }
+    }
 
     const moveLeft = input.isKeyDown('ArrowLeft') || input.isKeyDown('KeyA');
     const moveRight = input.isKeyDown('ArrowRight') || input.isKeyDown('KeyD');
@@ -69,14 +87,16 @@ export class ScientistPlayer {
 
     const moveDir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
 
-    // Smooth horizontal acceleration / deceleration
+    // Smooth horizontal acceleration / deceleration (high-friction zones drastically cut sliding)
     const accel = this.isGrounded ? p.ACCEL : p.AIR_ACCEL;
+    const maxSpeed = this.inHighFriction ? p.MAX_SPEED * 0.72 : p.MAX_SPEED;
     if (moveDir !== 0) {
       this.vx += moveDir * accel * dt;
-      this.vx = Math.max(-p.MAX_SPEED, Math.min(p.MAX_SPEED, this.vx));
+      this.vx = Math.max(-maxSpeed, Math.min(maxSpeed, this.vx));
       this.facing = moveDir;
     } else {
-      const decel = this.isGrounded ? p.DECEL : p.DECEL * 0.35;
+      const baseDecel = this.isGrounded ? p.DECEL : p.DECEL * 0.35;
+      const decel = this.isGrounded ? baseDecel * this.frictionFactor : baseDecel;
       if (Math.abs(this.vx) <= decel * dt) {
         this.vx = 0;
       } else {
