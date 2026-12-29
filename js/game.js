@@ -143,6 +143,44 @@ export class PuzzleGame {
     ];
 
     this._initPlaceholderGrid();
+    this._bindUIControls();
+  }
+
+  _bindUIControls() {
+    this.btnStart = document.getElementById('btnStart');
+    this.btnPause = document.getElementById('btnPause');
+    this.btnRestart = document.getElementById('btnRestart');
+
+    if (this.btnStart) {
+      this.btnStart.addEventListener('click', () => {
+        this.audio.unlock();
+        this.state = 'playing';
+        this.timer.paused = false;
+        if (this.btnPause) this.btnPause.textContent = 'Pause';
+      });
+    }
+    if (this.btnPause) {
+      this.btnPause.addEventListener('click', () => {
+        this.audio.unlock();
+        if (this.state === 'paused') {
+          this.state = 'playing';
+          this.timer.paused = false;
+          this.btnPause.textContent = 'Pause';
+        } else {
+          this.state = 'paused';
+          this.timer.paused = true;
+          this.btnPause.textContent = 'Resume';
+        }
+      });
+    }
+    if (this.btnRestart) {
+      this.btnRestart.addEventListener('click', () => {
+        this.audio.unlock();
+        this._startLevel(this.currentLevel);
+        this.state = 'playing';
+        if (this.btnPause) this.btnPause.textContent = 'Pause';
+      });
+    }
   }
 
   _initPlaceholderGrid() {
@@ -163,6 +201,11 @@ export class PuzzleGame {
   }
 
   update(dt, engine) {
+    // Allow Pause button / state to freeze gameplay cleanly
+    if (this.state === 'paused') {
+      return;
+    }
+
     this.environment.update(dt);
     this.sunlight.update(dt);
     this.mirrors.update(dt, this.input);
@@ -275,6 +318,17 @@ export class PuzzleGame {
     }
     if (this.timer.expired) {
       this.timer.renderExpiredOverlay(ctx);
+    }
+    if (this.state === 'paused') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+      ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = '700 28px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('PAUSED', CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2);
+      ctx.restore();
     }
     this._drawFooter(ctx);
   }
@@ -492,7 +546,7 @@ export class PuzzleGame {
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(
-      `Phase 21 — ${levelNames[this.currentLevel]}  •  Keys [1] [2] [3]`,
+      `Phase 23 — ${levelNames[this.currentLevel]}  •  Keys [1] [2] [3]`,
       CONFIG.WIDTH / 2,
       74
     );
