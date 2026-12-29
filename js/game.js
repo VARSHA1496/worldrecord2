@@ -2,6 +2,7 @@ import { CONFIG } from './config.js';
 import { CyclotronEnvironment } from './environment.js';
 import { ScientistPlayer } from './player.js';
 import { SunlightSystem } from './sunlight.js';
+import { MirrorSystem } from './mirrors.js';
 
 export class PuzzleGame {
   /**
@@ -29,6 +30,10 @@ export class PuzzleGame {
       this.boardY + this.boardHeight / 2
     );
     this.sunlight = new SunlightSystem();
+    this.mirrors = new MirrorSystem(
+      CONFIG.WIDTH / 2,
+      this.boardY + this.boardHeight / 2
+    );
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
 
     // Solid metallic laboratory platforms & connected pathway decks
@@ -81,6 +86,7 @@ export class PuzzleGame {
   update(dt, engine) {
     this.environment.update(dt);
     this.sunlight.update(dt);
+    this.mirrors.update(dt, this.input);
     this.player.update(dt, this.input, this.colliders);
 
     const px = this.input.pointer.x;
@@ -113,6 +119,7 @@ export class PuzzleGame {
     this._drawBoard(ctx);
     this._drawRoomBoundaries(ctx);
     this._drawPlatforms(ctx);
+    this.mirrors.render(ctx, engine.elapsedTime);
     this._drawGroundDeck(ctx);
     this.player.render(ctx);
     this.sunlight.render(ctx, engine.elapsedTime);
@@ -206,7 +213,7 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 6 — Directional Sunlight System', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 7 — Adjustable Parabolic Mirrors', CONFIG.WIDTH / 2, 74);
 
     if (CONFIG.SHOW_DEBUG_HUD) {
       ctx.textAlign = 'left';
@@ -274,7 +281,7 @@ export class PuzzleGame {
     ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('A / D or ← / → to move  •  W / ↑ / Space to jump', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 28);
+    ctx.fillText('A / D move  •  W / Space jump  •  Drag mirrors to rotate', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 28);
     ctx.restore();
   }
 
