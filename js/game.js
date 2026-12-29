@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { CyclotronEnvironment } from './environment.js';
 import { ScientistPlayer } from './player.js';
+import { SunlightSystem } from './sunlight.js';
 
 export class PuzzleGame {
   /**
@@ -27,6 +28,7 @@ export class PuzzleGame {
       CONFIG.WIDTH / 2,
       this.boardY + this.boardHeight / 2
     );
+    this.sunlight = new SunlightSystem();
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
 
     // Solid metallic laboratory platforms & connected pathway decks
@@ -78,6 +80,7 @@ export class PuzzleGame {
 
   update(dt, engine) {
     this.environment.update(dt);
+    this.sunlight.update(dt);
     this.player.update(dt, this.input, this.colliders);
 
     const px = this.input.pointer.x;
@@ -112,6 +115,7 @@ export class PuzzleGame {
     this._drawPlatforms(ctx);
     this._drawGroundDeck(ctx);
     this.player.render(ctx);
+    this.sunlight.render(ctx, engine.elapsedTime);
     this._drawFooter(ctx);
   }
 
@@ -202,7 +206,7 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 5 — Cyclotron Rings & Connected Rooms', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 6 — Directional Sunlight System', CONFIG.WIDTH / 2, 74);
 
     if (CONFIG.SHOW_DEBUG_HUD) {
       ctx.textAlign = 'left';
