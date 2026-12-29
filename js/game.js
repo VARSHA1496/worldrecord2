@@ -9,6 +9,7 @@ import { ParticleTrailSystem } from './particles.js';
 import { ObstacleSystem } from './obstacles.js';
 import { Level1Tutorial } from './level1.js';
 import { Level2Puzzle } from './level2.js';
+import { Level3SplitLane } from './level3.js';
 import { SolarReceiver } from './receivers.js';
 import { TrailObstacle } from './obstacles.js';
 
@@ -54,6 +55,7 @@ export class PuzzleGame {
     this.obstacles = new ObstacleSystem();
     this.level1 = new Level1Tutorial();
     this.level2 = new Level2Puzzle();
+    this.level3 = new Level3SplitLane();
     this.currentLevel = 1;
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
     this._resetPressed = false;
@@ -155,22 +157,29 @@ export class PuzzleGame {
     this.receivers.update(dt, this.reflection.segments);
     if (this.currentLevel === 1) {
       this.level1.update(dt, this.reflection, this.receivers);
-    } else {
+    } else if (this.currentLevel === 2) {
       this.level2.update(dt, this.receivers);
+    } else {
+      this.level3.update(dt, this.receivers);
     }
     this.player.update(dt, this.input, this.colliders, this.frictionZones);
     this.obstacles.update(dt, engine.elapsedTime, this.player);
     this.particleTrails.update(dt, this.player);
 
-    // Switch levels with keys 1 / 2 or Enter after completing Level 1
+    // Switch levels with keys 1 / 2 / 3 or Enter after completing Level 1 / 2
     const key1 = this.input.isKeyDown('Digit1');
     const key2 = this.input.isKeyDown('Digit2');
-    const enter = this.input.isKeyDown('Enter') && this.currentLevel === 1 && this.level1.completed;
-    if ((key1 || key2 || enter) && !this._levelKeyPressed) {
+    const key3 = this.input.isKeyDown('Digit3');
+    const enter =
+      this.input.isKeyDown('Enter') &&
+      ((this.currentLevel === 1 && this.level1.completed) ||
+        (this.currentLevel === 2 && this.level2.completed));
+    if ((key1 || key2 || key3 || enter) && !this._levelKeyPressed) {
       if (key1) this._startLevel(1);
-      else if (key2 || enter) this._startLevel(2);
+      else if (key2 || (enter && this.currentLevel === 1)) this._startLevel(2);
+      else if (key3 || (enter && this.currentLevel === 2)) this._startLevel(3);
     }
-    this._levelKeyPressed = key1 || key2 || enter;
+    this._levelKeyPressed = key1 || key2 || key3 || enter;
 
     // Press R to restart the current level
     const rDown = this.input.isKeyDown('KeyR');
@@ -220,8 +229,10 @@ export class PuzzleGame {
     this.sunlight.render(ctx, engine.elapsedTime);
     if (this.currentLevel === 1) {
       this.level1.render(ctx, engine.elapsedTime, this.mirrors.mirrors, this.obstacles.hitCount);
-    } else {
+    } else if (this.currentLevel === 2) {
       this.level2.render(ctx, this.obstacles.hitCount, this.receivers);
+    } else {
+      this.level3.render(ctx, this.obstacles.hitCount, this.receivers);
     }
     this._drawFooter(ctx);
   }
@@ -233,6 +244,9 @@ export class PuzzleGame {
 
     if (levelNum === 1) {
       this.level1.reset();
+      this.reflection.emitters = [
+        { x: 165, y: 0, baseAngle: 1.24, swayAmp: 0.04, swaySpeed: 0.45, color: 'golden' },
+      ];
       this.receivers.receivers = [
         new SolarReceiver(cx + 125, cy - 175, 'R1'),
         new SolarReceiver(cx, cy + 165, 'R2'),
@@ -243,8 +257,13 @@ export class PuzzleGame {
         new TrailObstacle(CONFIG.WIDTH - 206, gy - 102, 12, 102, 3.2, 'OB-2'),
       ];
       this.obstacles.hitCount = 0;
-    } else {
+    } else if (levelNum === 2) {
+      this.reflection.emitters = [
+        { x: 165, y: 0, baseAngle: 1.24, swayAmp: 0.04, swaySpeed: 0.45, color: 'golden' },
+      ];
       this.level2.setup(cx, cy, this.receivers, this.obstacles);
+    } else {
+      this.level3.setup(cx, cy, this.reflection, this.receivers, this.obstacles);
     }
 
     this.player.x = 140;
@@ -422,12 +441,15 @@ export class PuzzleGame {
     ctx.textBaseline = 'middle';
     ctx.fillText('2D PUZZLE GAME', CONFIG.WIDTH / 2, 46);
 
+    const levelNames = {
+      1: 'Level 1: Tutorial',
+      2: 'Level 2: Dual-Target',
+      3: 'Level 3: Split-Lane',
+    };
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(
-      this.currentLevel === 1
-        ? 'Phase 18 — Level 1: Tutorial  •  Press [2] for Level 2'
-        : 'Phase 18 — Level 2: Dual-Target Puzzle  •  Press [1] for Level 1',
+      `Phase 19 — ${levelNames[this.currentLevel]}  •  Keys [1] [2] [3]`,
       CONFIG.WIDTH / 2,
       74
     );
