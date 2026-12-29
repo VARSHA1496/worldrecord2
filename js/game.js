@@ -10,6 +10,7 @@ import { ObstacleSystem } from './obstacles.js';
 import { Level1Tutorial } from './level1.js';
 import { Level2Puzzle } from './level2.js';
 import { Level3SplitLane } from './level3.js';
+import { ChallengeTimer } from './timer.js';
 import { SolarReceiver } from './receivers.js';
 import { TrailObstacle } from './obstacles.js';
 
@@ -56,6 +57,8 @@ export class PuzzleGame {
     this.level1 = new Level1Tutorial();
     this.level2 = new Level2Puzzle();
     this.level3 = new Level3SplitLane();
+    this.timer = new ChallengeTimer();
+    this.timer.start(1);
     this.currentLevel = 1;
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
     this._resetPressed = false;
@@ -155,13 +158,18 @@ export class PuzzleGame {
     this.mirrors.update(dt, this.input);
     this.reflection.update(this.mirrors.mirrors, engine.elapsedTime);
     this.receivers.update(dt, this.reflection.segments);
+    let isComplete = false;
     if (this.currentLevel === 1) {
       this.level1.update(dt, this.reflection, this.receivers);
+      isComplete = this.level1.completed;
     } else if (this.currentLevel === 2) {
       this.level2.update(dt, this.receivers);
+      isComplete = this.level2.completed;
     } else {
       this.level3.update(dt, this.receivers);
+      isComplete = this.level3.completed;
     }
+    this.timer.update(dt, isComplete);
     this.player.update(dt, this.input, this.colliders, this.frictionZones);
     this.obstacles.update(dt, engine.elapsedTime, this.player);
     this.particleTrails.update(dt, this.player);
@@ -227,6 +235,7 @@ export class PuzzleGame {
     this.particleTrails.render(ctx, engine.elapsedTime);
     this.player.render(ctx);
     this.sunlight.render(ctx, engine.elapsedTime);
+    this.timer.renderHUD(ctx, engine.elapsedTime);
     if (this.currentLevel === 1) {
       this.level1.render(ctx, engine.elapsedTime, this.mirrors.mirrors, this.obstacles.hitCount);
     } else if (this.currentLevel === 2) {
@@ -234,11 +243,15 @@ export class PuzzleGame {
     } else {
       this.level3.render(ctx, this.obstacles.hitCount, this.receivers);
     }
+    if (this.timer.expired) {
+      this.timer.renderExpiredOverlay(ctx);
+    }
     this._drawFooter(ctx);
   }
 
   _startLevel(levelNum) {
     this.currentLevel = levelNum;
+    this.timer.start(levelNum);
     const cx = CONFIG.WIDTH / 2;
     const cy = this.boardY + this.boardHeight / 2;
 
