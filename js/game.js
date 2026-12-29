@@ -180,7 +180,7 @@ export class PuzzleGame {
     this.receivers.render(ctx, engine.elapsedTime);
     this.mirrors.render(ctx, engine.elapsedTime);
     this._drawGroundDeck(ctx);
-    this.particleTrails.render(ctx);
+    this.particleTrails.render(ctx, engine.elapsedTime);
     this.player.render(ctx);
     this.sunlight.render(ctx, engine.elapsedTime);
     this._drawFooter(ctx);
@@ -357,7 +357,7 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 14 — Radioactive Particle Trails', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 15 — Particle Decay & Danger Warnings', CONFIG.WIDTH / 2, 74);
 
     // Friction status indicator HUD (top-right, below receivers counter)
     ctx.textAlign = 'right';

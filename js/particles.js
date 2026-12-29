@@ -7,9 +7,12 @@ export class ParticleTrailSystem {
     this.cx = cx;
     this.cy = cy;
     this.particles = [];
+    this.decayRings = [];
     this.spawnTimer = 0;
     this.helixAngle = 0;
     this.vortexAngle = 0;
+    this.dangerLevel = 0; // 0..1 based on nearby radioactive particle density
+    this.isDangerActive = false;
   }
 
   /**
@@ -90,35 +93,112 @@ export class ParticleTrailSystem {
       this.particles.splice(0, this.particles.length - 260);
     }
 
+    let nearbyCount = 0;
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      // Exponential drag / damping as particles lose energy
+      p.vx *= 1 - Math.min(dt * 1.4, 0.9);
+      p.vy *= 1 - Math.min(dt * 0.8, 0.9);
       p.life -= dt;
+
+      // Measure radioactive density near the player
+      const dx = p.x - player.x;
+      const dy = p.y - (player.y - 28);
+      if (dx * dx + dy * dy <= 110 * 110) {
+        nearbyCount++;
+      }
+
       if (p.life <= 0) {
+        // Spawn a tiny fading disappearance ring when radioactive embers expire
+        if (this.decayRings.length < 24) {
+          this.decayRings.push({
+            x: p.x,
+            y: p.y,
+            radius: Math.max(2, p.size * 0.6),
+            color: p.color,
+            life: 0.25,
+            maxLife: 0.25,
+          });
+        }
         this.particles.splice(i, 1);
       }
     }
+
+    // Update disappearance rings
+    for (let i = this.decayRings.length - 1; i >= 0; i--) {
+      const ring = this.decayRings[i];
+      ring.radius += dt * 32;
+      ring.life -= dt;
+      if (ring.life <= 0) {
+        this.decayRings.splice(i, 1);
+      }
+    }
+
+    // Smooth danger warning meter
+    const targetDanger = Math.min(1, nearbyCount / 14);
+    this.dangerLevel += (targetDanger - this.dangerLevel) * Math.min(dt * 6, 1);
+    this.isDangerActive = this.dangerLevel >= 0.45;
   }
 
-  render(ctx) {
+  render(ctx, time = 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
     for (const p of this.particles) {
       const ratio = Math.max(0, p.life / p.maxLife);
-      const radius = p.size * (0.4 + ratio * 0.6);
+      // Cubic fade-out + flicker right before disappearance
+      const flicker = ratio < 0.25 ? 0.6 + Math.sin(time * 40 + p.x) * 0.4 : 1;
+      const alpha = Math.pow(ratio, 1.4) * 0.8 * flicker;
+      const radius = p.size * (0.25 + ratio * 0.75);
 
-      ctx.globalAlpha = ratio * 0.78;
-      ctx.fillStyle = p.color;
-      ctx.shadowColor = p.glow;
-      ctx.shadowBlur = 10;
+      ctx.globalAlpha = Math.max(0, alpha);
+      // Color shifts warm amber/red as particle decays into low-life stage
+      ctx.fillStyle = ratio < 0.28 ? '#f59e0b' : p.color;
+      ctx.shadowColor = ratio < 0.28 ? '#ef4444' : p.glow;
+      ctx.shadowBlur = 10 * ratio;
       ctx.beginPath();
       ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
       ctx.fill();
     }
 
+    // Fading disappearance rings
     ctx.shadowBlur = 0;
+    for (const ring of this.decayRings) {
+      const r = Math.max(0, ring.life / ring.maxLife);
+      ctx.globalAlpha = r * 0.45;
+      ctx.strokeStyle = ring.color;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     ctx.restore();
+
+    // Display particle danger warning banner when local radiation is elevated
+    if (this.isDangerActive) {
+      const critical = this.dangerLevel >= 0.75;
+      const pulse = 0.65 + Math.sin(time * 10) * 0.35;
+      const color = critical ? '#ef4444' : '#f59e0b';
+      const label = critical
+        ? '⚠ CRITICAL PARTICLE DECAY ZONE'
+        : '⚠ PARTICLE RADIATION WARNING';
+
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillRect(350, 96, 260, 24);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(350, 96, 260, 24);
+      ctx.fillStyle = color;
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 480, 108);
+      ctx.restore();
+    }
   }
 }
