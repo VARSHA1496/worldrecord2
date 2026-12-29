@@ -8,6 +8,9 @@ import { ReceiverSystem } from './receivers.js';
 import { ParticleTrailSystem } from './particles.js';
 import { ObstacleSystem } from './obstacles.js';
 import { Level1Tutorial } from './level1.js';
+import { Level2Puzzle } from './level2.js';
+import { SolarReceiver } from './receivers.js';
+import { TrailObstacle } from './obstacles.js';
 
 export class PuzzleGame {
   /**
@@ -50,8 +53,11 @@ export class PuzzleGame {
     );
     this.obstacles = new ObstacleSystem();
     this.level1 = new Level1Tutorial();
+    this.level2 = new Level2Puzzle();
+    this.currentLevel = 1;
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
     this._resetPressed = false;
+    this._levelKeyPressed = false;
 
     // Mouse wheel support for fine mirror angle adjustment
     this.input.canvas.addEventListener(
@@ -147,15 +153,29 @@ export class PuzzleGame {
     this.mirrors.update(dt, this.input);
     this.reflection.update(this.mirrors.mirrors, engine.elapsedTime);
     this.receivers.update(dt, this.reflection.segments);
-    this.level1.update(dt, this.reflection, this.receivers);
+    if (this.currentLevel === 1) {
+      this.level1.update(dt, this.reflection, this.receivers);
+    } else {
+      this.level2.update(dt, this.receivers);
+    }
     this.player.update(dt, this.input, this.colliders, this.frictionZones);
     this.obstacles.update(dt, engine.elapsedTime, this.player);
     this.particleTrails.update(dt, this.player);
 
-    // Press R to restart Level 1 tutorial
+    // Switch levels with keys 1 / 2 or Enter after completing Level 1
+    const key1 = this.input.isKeyDown('Digit1');
+    const key2 = this.input.isKeyDown('Digit2');
+    const enter = this.input.isKeyDown('Enter') && this.currentLevel === 1 && this.level1.completed;
+    if ((key1 || key2 || enter) && !this._levelKeyPressed) {
+      if (key1) this._startLevel(1);
+      else if (key2 || enter) this._startLevel(2);
+    }
+    this._levelKeyPressed = key1 || key2 || enter;
+
+    // Press R to restart the current level
     const rDown = this.input.isKeyDown('KeyR');
     if (rDown && !this._resetPressed) {
-      this._resetLevel1();
+      this._startLevel(this.currentLevel);
     }
     this._resetPressed = rDown;
 
@@ -198,18 +218,35 @@ export class PuzzleGame {
     this.particleTrails.render(ctx, engine.elapsedTime);
     this.player.render(ctx);
     this.sunlight.render(ctx, engine.elapsedTime);
-    this.level1.render(ctx, engine.elapsedTime, this.mirrors.mirrors, this.obstacles.hitCount);
+    if (this.currentLevel === 1) {
+      this.level1.render(ctx, engine.elapsedTime, this.mirrors.mirrors, this.obstacles.hitCount);
+    } else {
+      this.level2.render(ctx, this.obstacles.hitCount, this.receivers);
+    }
     this._drawFooter(ctx);
   }
 
-  _resetLevel1() {
-    this.level1.reset();
-    this.obstacles.hitCount = 0;
-    for (const r of this.receivers.receivers) {
-      r.charge = 0;
-      r.isActivated = false;
-      r.pulseWave = 0;
+  _startLevel(levelNum) {
+    this.currentLevel = levelNum;
+    const cx = CONFIG.WIDTH / 2;
+    const cy = this.boardY + this.boardHeight / 2;
+
+    if (levelNum === 1) {
+      this.level1.reset();
+      this.receivers.receivers = [
+        new SolarReceiver(cx + 125, cy - 175, 'R1'),
+        new SolarReceiver(cx, cy + 165, 'R2'),
+      ];
+      const gy = CONFIG.PLAYER.GROUND_Y;
+      this.obstacles.obstacles = [
+        new TrailObstacle(194, gy - 102, 12, 102, 0.0, 'OB-1'),
+        new TrailObstacle(CONFIG.WIDTH - 206, gy - 102, 12, 102, 3.2, 'OB-2'),
+      ];
+      this.obstacles.hitCount = 0;
+    } else {
+      this.level2.setup(cx, cy, this.receivers, this.obstacles);
     }
+
     this.player.x = 140;
     this.player.y = CONFIG.PLAYER.GROUND_Y;
     this.player.vx = 0;
@@ -387,7 +424,13 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 17 — Level 1: Mirror Alignment Tutorial', CONFIG.WIDTH / 2, 74);
+    ctx.fillText(
+      this.currentLevel === 1
+        ? 'Phase 18 — Level 1: Tutorial  •  Press [2] for Level 2'
+        : 'Phase 18 — Level 2: Dual-Target Puzzle  •  Press [1] for Level 1',
+      CONFIG.WIDTH / 2,
+      74
+    );
 
     // Hazard hits HUD (top-left below resolution)
     if (CONFIG.SHOW_DEBUG_HUD) {
