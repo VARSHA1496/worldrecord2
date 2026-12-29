@@ -19,6 +19,10 @@ export class ScientistPlayer {
     this.animTime = 0;
     this.landSquash = 0;
     this.jumpWasPressed = false;
+    this.leftWasPressed = false;
+    this.rightWasPressed = false;
+    this.stepRemaining = 0;
+    this.stepDir = 0;
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
     this.inHighFriction = false;
@@ -108,6 +112,11 @@ export class ScientistPlayer {
       input.isKeyDown('ArrowUp') ||
       input.isKeyDown('KeyW');
 
+    const leftJustPressed = moveLeft && !this.leftWasPressed;
+    const rightJustPressed = moveRight && !this.rightWasPressed;
+    this.leftWasPressed = moveLeft;
+    this.rightWasPressed = moveRight;
+
     const jumpJustPressed = jumpDown && !this.jumpWasPressed;
     this.jumpWasPressed = jumpDown;
 
@@ -124,32 +133,29 @@ export class ScientistPlayer {
       this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
     }
 
-    const moveDir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+    // One small controlled step per key press (no continuous/overspeed walking)
+    if (leftJustPressed && !rightJustPressed) {
+      this.stepDir = -1;
+      this.stepRemaining = p.STEP_DISTANCE;
+      this.facing = -1;
+    } else if (rightJustPressed && !leftJustPressed) {
+      this.stepDir = 1;
+      this.stepRemaining = p.STEP_DISTANCE;
+      this.facing = 1;
+    }
 
-    // Smooth horizontal acceleration / deceleration
-    // High-friction zones stop quickly; zero-friction zones preserve smooth icy momentum
-    const accel = this.isGrounded
-      ? this.inZeroFriction
-        ? p.ACCEL * 0.55
-        : p.ACCEL
-      : p.AIR_ACCEL;
-    const maxSpeed = this.inHighFriction
-      ? p.MAX_SPEED * 0.72
-      : this.inZeroFriction
-      ? p.MAX_SPEED * 1.25
-      : p.MAX_SPEED;
-    if (moveDir !== 0) {
-      this.vx += moveDir * accel * dt;
-      this.vx = Math.max(-maxSpeed, Math.min(maxSpeed, this.vx));
-      this.facing = moveDir;
-    } else {
-      const baseDecel = this.isGrounded ? p.DECEL : p.DECEL * 0.35;
-      const decel = this.isGrounded ? baseDecel * this.effectiveFriction : baseDecel;
-      if (Math.abs(this.vx) <= decel * dt) {
-        this.vx = 0;
-      } else {
-        this.vx -= Math.sign(this.vx) * decel * dt;
+    if (this.stepRemaining > 0) {
+      const stepSpeed = p.MAX_SPEED;
+      const moveAmount = Math.min(this.stepRemaining, stepSpeed * dt);
+      this.vx = this.stepDir * (dt > 0 ? moveAmount / dt : 0);
+      this.stepRemaining -= moveAmount;
+      if (this.stepRemaining <= 0.1) {
+        this.stepRemaining = 0;
+        this.stepDir = 0;
       }
+    } else {
+      // Stop immediately after each movement step
+      this.vx = 0;
     }
 
     // Jump using coyote time + buffer
@@ -163,12 +169,12 @@ export class ScientistPlayer {
 
     // Variable jump height when releasing jump early while rising
     if (!jumpDown && this.vy < -180) {
-      this.vy *= 0.92;
+      this.vy *= 0.94;
     }
 
-    // Gravity
+    // Gravity with slightly reduced falling speed
     this.vy += p.GRAVITY * dt;
-    this.vy = Math.min(this.vy, 900); // Terminal velocity
+    this.vy = Math.min(this.vy, p.MAX_FALL_SPEED || 560); // Gentle terminal velocity
 
     // --- Horizontal movement + AABB collision resolution ---
     this.x += this.vx * dt;
