@@ -80,21 +80,32 @@ export class PuzzleGame {
     // Combined solid colliders for player AABB collision resolution
     this.colliders = [...this.platforms, ...this.roomBoundaries];
 
-    // High-friction laboratory room zones (drastically reduce player sliding)
+    // Friction laboratory room zones: high-friction wings + zero-friction central chamber
     this.frictionZones = [
       {
         x: 14,
         y: 84,
         width: 180,
         height: CONFIG.PLAYER.GROUND_Y - 84,
+        type: 'high',
         multiplier: 4.5,
         label: 'HIGH FRICTION • LEFT WING',
+      },
+      {
+        x: 206,
+        y: CONFIG.PLAYER.GROUND_Y - 120,
+        width: CONFIG.WIDTH - 412,
+        height: 120,
+        type: 'zero',
+        multiplier: 0.04,
+        label: 'ZERO FRICTION • CORE FLOOR',
       },
       {
         x: CONFIG.WIDTH - 194,
         y: 84,
         width: 180,
         height: CONFIG.PLAYER.GROUND_Y - 84,
+        type: 'high',
         multiplier: 4.5,
         label: 'HIGH FRICTION • RIGHT WING',
       },
@@ -177,40 +188,77 @@ export class PuzzleGame {
         this.player.y >= zone.y &&
         this.player.y <= zone.y + zone.height;
 
-      const pulse = 0.08 + Math.sin(time * 3.2) * 0.03;
+      const isZero = zone.type === 'zero';
+      const pulse = 0.07 + Math.sin(time * (isZero ? 2.4 : 3.2)) * 0.025;
       const alpha = playerInside ? pulse + 0.09 : pulse;
-
-      // Subtle amber grip-field overlay inside high-friction room
-      ctx.fillStyle = `rgba(245, 158, 11, ${alpha.toFixed(3)})`;
-      ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
-
-      // Textured high-grip floor strip along the bottom
       const stripY = CONFIG.PLAYER.GROUND_Y - 8;
-      ctx.fillStyle = playerInside
-        ? 'rgba(245, 158, 11, 0.85)'
-        : 'rgba(245, 158, 11, 0.45)';
-      ctx.fillRect(zone.x, stripY, zone.width, 8);
 
-      // Diagonal hazard/grip ticks
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let gx = zone.x + 6; gx < zone.x + zone.width; gx += 14) {
-        ctx.moveTo(gx, stripY + 8);
-        ctx.lineTo(gx + 6, stripY);
+      if (isZero) {
+        // Cool glowing cyan zero-friction glide field
+        const grad = ctx.createLinearGradient(0, stripY, 0, zone.y);
+        grad.addColorStop(0, `rgba(34, 211, 238, ${(alpha + 0.14).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+
+        // Smooth glossy ice-blue surface rail
+        ctx.fillStyle = playerInside
+          ? 'rgba(103, 232, 249, 0.92)'
+          : 'rgba(34, 211, 238, 0.55)';
+        ctx.fillRect(zone.x, stripY, zone.width, 8);
+
+        // Animated gliding sheen streaks
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([18, 28]);
+        ctx.lineDashOffset = -time * 60;
+        ctx.beginPath();
+        ctx.moveTo(zone.x, stripY + 4);
+        ctx.lineTo(zone.x + zone.width, stripY + 4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = playerInside ? '#cffafe' : '#22d3ee';
+        ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          playerInside ? 'ZERO FRICTION ACTIVE — SLIDE' : 'ZERO FRICTION ZONE',
+          zone.x + zone.width / 2,
+          CONFIG.PLAYER.GROUND_Y - 22
+        );
+      } else {
+        // Subtle amber grip-field overlay inside high-friction room
+        ctx.fillStyle = `rgba(245, 158, 11, ${alpha.toFixed(3)})`;
+        ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+
+        // Textured high-grip floor strip along the bottom
+        ctx.fillStyle = playerInside
+          ? 'rgba(245, 158, 11, 0.85)'
+          : 'rgba(245, 158, 11, 0.45)';
+        ctx.fillRect(zone.x, stripY, zone.width, 8);
+
+        // Diagonal hazard/grip ticks
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let gx = zone.x + 6; gx < zone.x + zone.width; gx += 14) {
+          ctx.moveTo(gx, stripY + 8);
+          ctx.lineTo(gx + 6, stripY);
+        }
+        ctx.stroke();
+
+        // Room friction badge
+        ctx.fillStyle = playerInside ? '#fde68a' : '#f59e0b';
+        ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          playerInside ? 'HIGH FRICTION ACTIVE' : 'HIGH FRICTION ZONE',
+          zone.x + zone.width / 2,
+          CONFIG.PLAYER.GROUND_Y - 22
+        );
       }
-      ctx.stroke();
-
-      // Room friction badge
-      ctx.fillStyle = playerInside ? '#fde68a' : '#f59e0b';
-      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(
-        playerInside ? 'HIGH FRICTION ACTIVE' : 'HIGH FRICTION ZONE',
-        zone.x + zone.width / 2,
-        CONFIG.PLAYER.GROUND_Y - 22
-      );
     }
     ctx.restore();
   }
@@ -302,17 +350,21 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 11 — High-Friction Laboratory Rooms', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 12 — Zero-Friction & High-Friction System', CONFIG.WIDTH / 2, 74);
 
     // Friction status indicator HUD (top-right, below receivers counter)
     ctx.textAlign = 'right';
     ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = this.player.inHighFriction ? '#f59e0b' : '#38bdf8';
-    ctx.fillText(
-      `FRICTION: ${this.player.inHighFriction ? 'HIGH (4.5×)' : 'NORMAL'}`,
-      CONFIG.WIDTH - 20,
-      44
-    );
+    if (this.player.inZeroFriction) {
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillText('FRICTION: ZERO (0.04×)', CONFIG.WIDTH - 20, 44);
+    } else if (this.player.inHighFriction) {
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillText('FRICTION: HIGH (4.5×)', CONFIG.WIDTH - 20, 44);
+    } else {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('FRICTION: NORMAL', CONFIG.WIDTH - 20, 44);
+    }
 
     // Solar receiver activation HUD (top-right)
     ctx.textAlign = 'right';

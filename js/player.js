@@ -22,7 +22,9 @@ export class ScientistPlayer {
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
     this.inHighFriction = false;
+    this.inZeroFriction = false;
     this.frictionFactor = 1;
+    this.frictionMode = 'normal'; // 'normal' | 'high' | 'zero'
   }
 
   /**
@@ -47,9 +49,11 @@ export class ScientistPlayer {
   update(dt, input, colliders = [], frictionZones = []) {
     const p = CONFIG.PLAYER;
 
-    // Detect if the scientist is currently inside a high-friction lab room
+    // Detect if the scientist is currently inside a high-friction or zero-friction lab zone
     this.inHighFriction = false;
+    this.inZeroFriction = false;
     this.frictionFactor = 1;
+    this.frictionMode = 'normal';
     for (const zone of frictionZones) {
       if (
         this.x >= zone.x &&
@@ -57,8 +61,13 @@ export class ScientistPlayer {
         this.y >= zone.y &&
         this.y <= zone.y + zone.height
       ) {
-        this.inHighFriction = true;
-        this.frictionFactor = Math.max(this.frictionFactor, zone.multiplier);
+        this.frictionMode = zone.type || 'high';
+        this.frictionFactor = zone.multiplier;
+        if (this.frictionMode === 'zero') {
+          this.inZeroFriction = true;
+        } else {
+          this.inHighFriction = true;
+        }
       }
     }
 
@@ -87,9 +96,18 @@ export class ScientistPlayer {
 
     const moveDir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
 
-    // Smooth horizontal acceleration / deceleration (high-friction zones drastically cut sliding)
-    const accel = this.isGrounded ? p.ACCEL : p.AIR_ACCEL;
-    const maxSpeed = this.inHighFriction ? p.MAX_SPEED * 0.72 : p.MAX_SPEED;
+    // Smooth horizontal acceleration / deceleration
+    // High-friction zones stop quickly; zero-friction zones preserve smooth icy momentum
+    const accel = this.isGrounded
+      ? this.inZeroFriction
+        ? p.ACCEL * 0.55
+        : p.ACCEL
+      : p.AIR_ACCEL;
+    const maxSpeed = this.inHighFriction
+      ? p.MAX_SPEED * 0.72
+      : this.inZeroFriction
+      ? p.MAX_SPEED * 1.25
+      : p.MAX_SPEED;
     if (moveDir !== 0) {
       this.vx += moveDir * accel * dt;
       this.vx = Math.max(-maxSpeed, Math.min(maxSpeed, this.vx));
