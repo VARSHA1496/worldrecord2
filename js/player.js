@@ -24,7 +24,12 @@ export class ScientistPlayer {
     this.inHighFriction = false;
     this.inZeroFriction = false;
     this.frictionFactor = 1;
+    this.effectiveFriction = 1;
     this.frictionMode = 'normal'; // 'normal' | 'high' | 'zero'
+    this.transitionTimer = 0;
+    this.transitionLabel = '';
+    this.transitionColor = '#38bdf8';
+    this.transitionParticles = [];
   }
 
   /**
@@ -50,6 +55,7 @@ export class ScientistPlayer {
     const p = CONFIG.PLAYER;
 
     // Detect if the scientist is currently inside a high-friction or zero-friction lab zone
+    const prevMode = this.frictionMode;
     this.inHighFriction = false;
     this.inZeroFriction = false;
     this.frictionFactor = 1;
@@ -68,6 +74,30 @@ export class ScientistPlayer {
         } else {
           this.inHighFriction = true;
         }
+      }
+    }
+
+    // Trigger transition effect on automatic friction state switch
+    if (this.frictionMode !== prevMode) {
+      this._triggerFrictionTransition(this.frictionMode);
+    }
+
+    // Smoothly blend effective friction factor for silky room-to-room transitions
+    this.effectiveFriction +=
+      (this.frictionFactor - this.effectiveFriction) * Math.min(dt * 10, 1);
+
+    // Update transition banner & boot particles
+    if (this.transitionTimer > 0) {
+      this.transitionTimer = Math.max(0, this.transitionTimer - dt);
+    }
+    for (let i = this.transitionParticles.length - 1; i >= 0; i--) {
+      const pt = this.transitionParticles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 120 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        this.transitionParticles.splice(i, 1);
       }
     }
 
@@ -114,7 +144,7 @@ export class ScientistPlayer {
       this.facing = moveDir;
     } else {
       const baseDecel = this.isGrounded ? p.DECEL : p.DECEL * 0.35;
-      const decel = this.isGrounded ? baseDecel * this.frictionFactor : baseDecel;
+      const decel = this.isGrounded ? baseDecel * this.effectiveFriction : baseDecel;
       if (Math.abs(this.vx) <= decel * dt) {
         this.vx = 0;
       } else {
@@ -217,6 +247,35 @@ export class ScientistPlayer {
     }
   }
 
+  _triggerFrictionTransition(newMode) {
+    this.transitionTimer = 1.1;
+    if (newMode === 'high') {
+      this.transitionLabel = 'GRIP ENGAGED';
+      this.transitionColor = '#f59e0b';
+    } else if (newMode === 'zero') {
+      this.transitionLabel = 'ZERO-FRICTION SLIDE';
+      this.transitionColor = '#22d3ee';
+    } else {
+      this.transitionLabel = 'NORMAL FRICTION';
+      this.transitionColor = '#38bdf8';
+    }
+
+    // Spawn burst of boot transition sparks / cryo puffs
+    for (let i = 0; i < 12; i++) {
+      const spread = (Math.random() - 0.5) * 180;
+      this.transitionParticles.push({
+        x: this.x + (Math.random() - 0.5) * 18,
+        y: this.y - 2,
+        vx: spread,
+        vy: -40 - Math.random() * 90,
+        size: 2 + Math.random() * 2.5,
+        color: this.transitionColor,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6,
+      });
+    }
+  }
+
   _intersects(a, b) {
     return (
       a.x < b.x + b.width &&
@@ -240,6 +299,28 @@ export class ScientistPlayer {
     ctx.ellipse(this.x, this.groundY + 2, 18 * shadowScale, 5 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    // Friction transition particles & expanding foot ring
+    if (this.transitionParticles.length > 0 || this.transitionTimer > 0.7) {
+      ctx.save();
+      for (const pt of this.transitionParticles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (this.transitionTimer > 0.7) {
+        const progress = (1.1 - this.transitionTimer) / 0.4;
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.75);
+        ctx.strokeStyle = this.transitionColor;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(this.x, this.y, 12 + progress * 32, 4 + progress * 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Character transform (origin at feet center)
     ctx.save();
@@ -351,6 +432,25 @@ export class ScientistPlayer {
     this._drawArm(ctx, -4, -36 + bob, armAngle, '#f1f5f9');
 
     ctx.restore();
+
+    // Floating friction transition badge above the scientist
+    if (this.transitionTimer > 0) {
+      const alpha = Math.min(1, this.transitionTimer * 1.4);
+      const floatY = this.y - 78 - (1.1 - this.transitionTimer) * 18;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(this.x - 62, floatY - 10, 124, 18);
+      ctx.strokeStyle = this.transitionColor;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(this.x - 62, floatY - 10, 124, 18);
+      ctx.fillStyle = this.transitionColor;
+      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(this.transitionLabel, this.x, floatY - 1);
+      ctx.restore();
+    }
   }
 
   _drawLeg(ctx, x, y, angle, color) {

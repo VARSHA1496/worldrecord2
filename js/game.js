@@ -350,7 +350,7 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 12 — Zero-Friction & High-Friction System', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 13 — Automatic Friction Switching', CONFIG.WIDTH / 2, 74);
 
     // Friction status indicator HUD (top-right, below receivers counter)
     ctx.textAlign = 'right';
