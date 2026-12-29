@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { CyclotronEnvironment } from './environment.js';
+import { ScientistPlayer } from './player.js';
 
 export class PuzzleGame {
   /**
@@ -26,6 +27,14 @@ export class PuzzleGame {
       CONFIG.WIDTH / 2,
       this.boardY + this.boardHeight / 2
     );
+    this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
+
+    // Solid metallic laboratory platforms for jumping & AABB collision testing
+    this.platforms = [
+      { x: 64, y: 492, width: 150, height: 18 },
+      { x: CONFIG.WIDTH - 214, y: 492, width: 150, height: 18 },
+      { x: 390, y: 452, width: 180, height: 18 },
+    ];
 
     this._initPlaceholderGrid();
   }
@@ -49,6 +58,7 @@ export class PuzzleGame {
 
   update(dt, engine) {
     this.environment.update(dt);
+    this.player.update(dt, this.input, this.platforms);
 
     const px = this.input.pointer.x;
     const py = this.input.pointer.y;
@@ -78,7 +88,42 @@ export class PuzzleGame {
     this.environment.render(ctx, engine.elapsedTime);
     this._drawHeader(ctx, engine);
     this._drawBoard(ctx);
+    this._drawPlatforms(ctx);
+    this._drawGroundDeck(ctx);
+    this.player.render(ctx);
     this._drawFooter(ctx);
+  }
+
+  _drawPlatforms(ctx) {
+    ctx.save();
+    for (const plat of this.platforms) {
+      // Metallic body
+      this._roundRect(ctx, plat.x, plat.y, plat.width, plat.height, 5);
+      ctx.fillStyle = '#1e293b';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#475569';
+      ctx.stroke();
+
+      // Glowing cyan top contact rail
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.75)';
+      ctx.fillRect(plat.x + 6, plat.y + 1, plat.width - 12, 3);
+    }
+    ctx.restore();
+  }
+
+  _drawGroundDeck(ctx) {
+    const gy = CONFIG.PLAYER.GROUND_Y;
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(0, gy, CONFIG.WIDTH, CONFIG.HEIGHT - gy);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, gy + 0.5);
+    ctx.lineTo(CONFIG.WIDTH, gy + 0.5);
+    ctx.stroke();
+    ctx.restore();
   }
 
   _drawBackground(ctx) {
@@ -114,7 +159,7 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 2 — Cyclotron Laboratory Environment', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 4 — Controls, Gravity & Collision Detection', CONFIG.WIDTH / 2, 74);
 
     if (CONFIG.SHOW_DEBUG_HUD) {
       ctx.textAlign = 'left';
@@ -182,7 +227,7 @@ export class PuzzleGame {
     ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Cyclotron Containment Active • Ready for Phase 3', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 28);
+    ctx.fillText('A / D or ← / → to move  •  W / ↑ / Space to jump', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 28);
     ctx.restore();
   }
 

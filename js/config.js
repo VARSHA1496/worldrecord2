@@ -15,6 +15,19 @@ export const CONFIG = {
     GAP: 10,
   },
 
+  // Player scientist physics & movement
+  PLAYER: {
+    WIDTH: 36,
+    HEIGHT: 56,
+    MAX_SPEED: 290,
+    ACCEL: 1900,
+    DECEL: 2100,
+    AIR_ACCEL: 1400,
+    JUMP_FORCE: 540,
+    GRAVITY: 1450,
+    GROUND_Y: 576,
+  },
+
   // Visual palette
   COLORS: {
     BACKGROUND_TOP: '#0a1222',
