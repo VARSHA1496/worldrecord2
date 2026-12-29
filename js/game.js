@@ -7,6 +7,7 @@ import { ReflectionSystem } from './reflection.js';
 import { ReceiverSystem } from './receivers.js';
 import { ParticleTrailSystem } from './particles.js';
 import { ObstacleSystem } from './obstacles.js';
+import { Level1Tutorial } from './level1.js';
 
 export class PuzzleGame {
   /**
@@ -48,7 +49,9 @@ export class PuzzleGame {
       this.boardY + this.boardHeight / 2
     );
     this.obstacles = new ObstacleSystem();
+    this.level1 = new Level1Tutorial();
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
+    this._resetPressed = false;
 
     // Mouse wheel support for fine mirror angle adjustment
     this.input.canvas.addEventListener(
@@ -144,9 +147,17 @@ export class PuzzleGame {
     this.mirrors.update(dt, this.input);
     this.reflection.update(this.mirrors.mirrors, engine.elapsedTime);
     this.receivers.update(dt, this.reflection.segments);
+    this.level1.update(dt, this.reflection, this.receivers);
     this.player.update(dt, this.input, this.colliders, this.frictionZones);
     this.obstacles.update(dt, engine.elapsedTime, this.player);
     this.particleTrails.update(dt, this.player);
+
+    // Press R to restart Level 1 tutorial
+    const rDown = this.input.isKeyDown('KeyR');
+    if (rDown && !this._resetPressed) {
+      this._resetLevel1();
+    }
+    this._resetPressed = rDown;
 
     const px = this.input.pointer.x;
     const py = this.input.pointer.y;
@@ -187,7 +198,22 @@ export class PuzzleGame {
     this.particleTrails.render(ctx, engine.elapsedTime);
     this.player.render(ctx);
     this.sunlight.render(ctx, engine.elapsedTime);
+    this.level1.render(ctx, engine.elapsedTime, this.mirrors.mirrors, this.obstacles.hitCount);
     this._drawFooter(ctx);
+  }
+
+  _resetLevel1() {
+    this.level1.reset();
+    this.obstacles.hitCount = 0;
+    for (const r of this.receivers.receivers) {
+      r.charge = 0;
+      r.isActivated = false;
+      r.pulseWave = 0;
+    }
+    this.player.x = 140;
+    this.player.y = CONFIG.PLAYER.GROUND_Y;
+    this.player.vx = 0;
+    this.player.vy = 0;
   }
 
   _drawFrictionZones(ctx, time) {
@@ -361,7 +387,7 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 16 — Pathway Obstacles & Hazard Detection', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 17 — Level 1: Mirror Alignment Tutorial', CONFIG.WIDTH / 2, 74);
 
     // Hazard hits HUD (top-left below resolution)
     if (CONFIG.SHOW_DEBUG_HUD) {
