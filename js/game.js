@@ -6,6 +6,7 @@ import { MirrorSystem } from './mirrors.js';
 import { ReflectionSystem } from './reflection.js';
 import { ReceiverSystem } from './receivers.js';
 import { ParticleTrailSystem } from './particles.js';
+import { ObstacleSystem } from './obstacles.js';
 
 export class PuzzleGame {
   /**
@@ -46,6 +47,7 @@ export class PuzzleGame {
       CONFIG.WIDTH / 2,
       this.boardY + this.boardHeight / 2
     );
+    this.obstacles = new ObstacleSystem();
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
 
     // Mouse wheel support for fine mirror angle adjustment
@@ -143,6 +145,7 @@ export class PuzzleGame {
     this.reflection.update(this.mirrors.mirrors, engine.elapsedTime);
     this.receivers.update(dt, this.reflection.segments);
     this.player.update(dt, this.input, this.colliders, this.frictionZones);
+    this.obstacles.update(dt, engine.elapsedTime, this.player);
     this.particleTrails.update(dt, this.player);
 
     const px = this.input.pointer.x;
@@ -180,6 +183,7 @@ export class PuzzleGame {
     this.receivers.render(ctx, engine.elapsedTime);
     this.mirrors.render(ctx, engine.elapsedTime);
     this._drawGroundDeck(ctx);
+    this.obstacles.render(ctx, engine.elapsedTime);
     this.particleTrails.render(ctx, engine.elapsedTime);
     this.player.render(ctx);
     this.sunlight.render(ctx, engine.elapsedTime);
@@ -357,7 +361,15 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 15 — Particle Decay & Danger Warnings', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 16 — Pathway Obstacles & Hazard Detection', CONFIG.WIDTH / 2, 74);
+
+    // Hazard hits HUD (top-left below resolution)
+    if (CONFIG.SHOW_DEBUG_HUD) {
+      ctx.textAlign = 'left';
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = this.obstacles.hitCount > 0 ? '#f87171' : '#94a3b8';
+      ctx.fillText(`HAZARD HITS: ${this.obstacles.hitCount}`, 20, 62);
+    }
 
     // Friction status indicator HUD (top-right, below receivers counter)
     ctx.textAlign = 'right';
