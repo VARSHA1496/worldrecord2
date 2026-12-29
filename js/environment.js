@@ -42,8 +42,36 @@ export class CyclotronEnvironment {
     this._drawMetallicPathways(ctx, time);
     this._drawLabRooms(ctx, time);
     this._drawContainmentRings(ctx, time);
+    this._drawEnergyPulseRings(ctx, time);
     this._drawAmbientLights(ctx, time);
     this._drawScientificTicks(ctx);
+  }
+
+  _drawEnergyPulseRings(ctx, time) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      const progress = ((time * 0.42 + i / 3) % 1);
+      const radius = 90 + progress * 215;
+      const alpha = (1 - progress) * 0.24;
+      ctx.strokeStyle =
+        i % 2 === 0
+          ? `rgba(56, 189, 248, ${alpha.toFixed(3)})`
+          : `rgba(34, 211, 238, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 2.5 - progress * 1.5;
+      ctx.beginPath();
+      ctx.arc(this.cx, this.cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Subtle vertical radar/diagnostic scan line sweeping gently across the lab
+    const scanY = ((time * 65) % (CONFIG.HEIGHT - 64));
+    const scanGrad = ctx.createLinearGradient(0, scanY - 18, 0, scanY + 2);
+    scanGrad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+    scanGrad.addColorStop(1, 'rgba(34, 211, 238, 0.08)');
+    ctx.fillStyle = scanGrad;
+    ctx.fillRect(0, scanY - 18, CONFIG.WIDTH, 20);
+    ctx.restore();
   }
 
   _drawBaseFloor(ctx, time) {

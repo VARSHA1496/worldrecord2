@@ -462,7 +462,7 @@ export class PuzzleGame {
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(
-      `Phase 19 — ${levelNames[this.currentLevel]}  •  Keys [1] [2] [3]`,
+      `Phase 21 — ${levelNames[this.currentLevel]}  •  Keys [1] [2] [3]`,
       CONFIG.WIDTH / 2,
       74
     );
