@@ -36,6 +36,16 @@ export class PuzzleGame {
     );
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
 
+    // Mouse wheel support for fine mirror angle adjustment
+    this.input.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.mirrors.handleWheel(e.deltaY, e.shiftKey);
+      },
+      { passive: false }
+    );
+
     // Solid metallic laboratory platforms & connected pathway decks
     this.platforms = [
       // Left room wing pathway
@@ -213,7 +223,7 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 7 — Adjustable Parabolic Mirrors', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 8 — Mirror Rotation & Angle Controls', CONFIG.WIDTH / 2, 74);
 
     if (CONFIG.SHOW_DEBUG_HUD) {
       ctx.textAlign = 'left';
@@ -281,7 +291,7 @@ export class PuzzleGame {
     ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('A / D move  •  W / Space jump  •  Drag mirrors to rotate', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 28);
+    ctx.fillText('Drag/Scroll mirrors (or Q/E) to rotate  •  A/D move  •  Space jump', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 28);
     ctx.restore();
   }
 

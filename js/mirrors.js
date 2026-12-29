@@ -15,23 +15,22 @@ export class ParabolicMirror {
     this.depth = 14;
     this.isHovered = false;
     this.isDragging = false;
+    this.isSelected = false;
     this.hoverAmount = 0;
   }
 
   containsPoint(px, py) {
     const dx = px - this.x;
     const dy = py - this.y;
-    return dx * dx + dy * dy <= (this.radius + 12) * (this.radius + 12);
+    return dx * dx + dy * dy <= (this.radius + 14) * (this.radius + 14);
   }
 
-  update(dt, px, py, pointerDown) {
-    this.isHovered = this.containsPoint(px, py);
+  rotateBy(deltaRadians) {
+    this.targetAngle += deltaRadians;
+  }
 
-    if (pointerDown && this.isHovered) {
-      this.isDragging = true;
-    } else if (!pointerDown) {
-      this.isDragging = false;
-    }
+  update(dt, px, py) {
+    this.isHovered = this.containsPoint(px, py);
 
     if (this.isDragging) {
       this.targetAngle = Math.atan2(py - this.y, px - this.x);
@@ -43,7 +42,7 @@ export class ParabolicMirror {
     while (diff < -Math.PI) diff += Math.PI * 2;
     this.angle += diff * Math.min(dt * 14, 1);
 
-    const hoverTarget = this.isHovered || this.isDragging ? 1 : 0;
+    const hoverTarget = this.isHovered || this.isDragging || this.isSelected ? 1 : 0;
     this.hoverAmount += (hoverTarget - this.hoverAmount) * Math.min(dt * 12, 1);
   }
 
@@ -134,22 +133,34 @@ export class ParabolicMirror {
 
     ctx.restore();
 
-    // Angle readout badge when hovered or adjusting
-    if (this.hoverAmount > 0.15) {
-      const deg = Math.round(((this.angle * 180) / Math.PI + 360) % 360);
-      ctx.globalAlpha = this.hoverAmount;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.fillRect(-20, -this.radius - 28, 40, 16);
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+    // Selected mirror radial compass ticks
+    if (this.isSelected) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(-20, -this.radius - 28, 40, 16);
-      ctx.fillStyle = '#e0f2fe';
-      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`${deg}°`, 0, -this.radius - 20);
-      ctx.globalAlpha = 1;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (this.radius + 10), Math.sin(a) * (this.radius + 10));
+        ctx.lineTo(Math.cos(a) * (this.radius + 15), Math.sin(a) * (this.radius + 15));
+        ctx.stroke();
+      }
     }
+
+    // Persistent mirror angle indicator badge
+    const deg = Math.round(((this.angle * 180) / Math.PI + 360) % 360);
+    const active = this.isSelected || this.isHovered || this.isDragging;
+    ctx.fillStyle = active ? 'rgba(15, 23, 42, 0.94)' : 'rgba(15, 23, 42, 0.72)';
+    ctx.fillRect(-30, -this.radius - 28, 60, 16);
+    ctx.strokeStyle = active
+      ? 'rgba(56, 189, 248, 0.85)'
+      : 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-30, -this.radius - 28, 60, 16);
+    ctx.fillStyle = active ? '#e0f2fe' : '#94a3b8';
+    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${this.id} ${deg}°`, 0, -this.radius - 20);
 
     ctx.restore();
   }
@@ -168,14 +179,64 @@ export class MirrorSystem {
       new ParabolicMirror(cx - 210, cy + 95, -Math.PI * 0.22, 'M3'),
       new ParabolicMirror(cx + 210, cy + 95, -Math.PI * 0.78, 'M4'),
     ];
+    this.activeMirror = null;
+    this.selectedMirror = this.mirrors[0];
+    this.selectedMirror.isSelected = true;
+    this._wasPointerDown = false;
+  }
+
+  /**
+   * Handles mouse wheel fine rotation for the hovered or selected mirror.
+   * @param {number} deltaY
+   * @param {boolean} fine
+   */
+  handleWheel(deltaY, fine = false) {
+    const target =
+      this.mirrors.find((m) => m.isHovered) || this.selectedMirror;
+    if (!target) return;
+    const stepDeg = fine ? 1 : 5;
+    const dir = deltaY > 0 ? 1 : -1;
+    target.rotateBy((dir * stepDeg * Math.PI) / 180);
   }
 
   update(dt, input) {
     const px = input.pointer.x;
     const py = input.pointer.y;
     const down = input.pointer.isDown;
+    const justPressed = down && !this._wasPointerDown;
+    this._wasPointerDown = down;
+
+    // Begin dragging a single mirror on press
+    if (justPressed) {
+      const hit = this.mirrors.find((m) => m.containsPoint(px, py));
+      if (hit) {
+        this.activeMirror = hit;
+        hit.isDragging = true;
+        if (this.selectedMirror) this.selectedMirror.isSelected = false;
+        this.selectedMirror = hit;
+        hit.isSelected = true;
+      }
+    }
+
+    // Release drag
+    if (!down && this.activeMirror) {
+      this.activeMirror.isDragging = false;
+      this.activeMirror = null;
+    }
+
+    // Optional Q / E keyboard fine rotation on selected mirror
+    if (this.selectedMirror) {
+      const rotSpeed = 1.8; // rad/s
+      if (input.isKeyDown('KeyQ')) {
+        this.selectedMirror.rotateBy(-rotSpeed * dt);
+      }
+      if (input.isKeyDown('KeyE')) {
+        this.selectedMirror.rotateBy(rotSpeed * dt);
+      }
+    }
+
     for (const mirror of this.mirrors) {
-      mirror.update(dt, px, py, down);
+      mirror.update(dt, px, py);
     }
   }
 
