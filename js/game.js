@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { CyclotronEnvironment } from './environment.js';
 
 export class PuzzleGame {
   /**
@@ -21,6 +22,10 @@ export class PuzzleGame {
 
     this.tiles = [];
     this.hoveredIndex = -1;
+    this.environment = new CyclotronEnvironment(
+      CONFIG.WIDTH / 2,
+      this.boardY + this.boardHeight / 2
+    );
 
     this._initPlaceholderGrid();
   }
@@ -43,6 +48,8 @@ export class PuzzleGame {
   }
 
   update(dt, engine) {
+    this.environment.update(dt);
+
     const px = this.input.pointer.x;
     const py = this.input.pointer.y;
     this.hoveredIndex = -1;
@@ -68,7 +75,7 @@ export class PuzzleGame {
   }
 
   render(ctx, engine) {
-    this._drawBackground(ctx);
+    this.environment.render(ctx, engine.elapsedTime);
     this._drawHeader(ctx, engine);
     this._drawBoard(ctx);
     this._drawFooter(ctx);
@@ -107,7 +114,7 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 1 — Fixed Screen & Smooth Game Loop', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 2 — Cyclotron Laboratory Environment', CONFIG.WIDTH / 2, 74);
 
     if (CONFIG.SHOW_DEBUG_HUD) {
       ctx.textAlign = 'left';
@@ -175,7 +182,7 @@ export class PuzzleGame {
     ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Hover tiles to test smooth frame interpolation • Ready for Phase 2', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 28);
+    ctx.fillText('Cyclotron Containment Active • Ready for Phase 3', CONFIG.WIDTH / 2, CONFIG.HEIGHT - 28);
     ctx.restore();
   }
 
