@@ -29,12 +29,32 @@ export class PuzzleGame {
     );
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
 
-    // Solid metallic laboratory platforms for jumping & AABB collision testing
+    // Solid metallic laboratory platforms & connected pathway decks
     this.platforms = [
-      { x: 64, y: 492, width: 150, height: 18 },
-      { x: CONFIG.WIDTH - 214, y: 492, width: 150, height: 18 },
-      { x: 390, y: 452, width: 180, height: 18 },
+      // Left room wing pathway
+      { x: 18, y: 492, width: 176, height: 18, type: 'pathway' },
+      // Central cyclotron ring bridge
+      { x: 380, y: 452, width: 200, height: 18, type: 'bridge' },
+      // Right room wing pathway
+      { x: CONFIG.WIDTH - 194, y: 492, width: 176, height: 18, type: 'pathway' },
+      // Upper containment side steps linking wing rooms to center
+      { x: 242, y: 492, width: 92, height: 16, type: 'pathway' },
+      { x: CONFIG.WIDTH - 334, y: 492, width: 92, height: 16, type: 'pathway' },
     ];
+
+    // Physical room boundary walls (with open doorway gaps at ground level)
+    this.roomBoundaries = [
+      // Left chamber divider wall above doorway
+      { x: 194, y: 84, width: 12, height: 390, label: 'LEFT-WALL' },
+      // Right chamber divider wall above doorway
+      { x: CONFIG.WIDTH - 206, y: 84, width: 12, height: 390, label: 'RIGHT-WALL' },
+      // Outer left & right room bulkheads
+      { x: 0, y: 84, width: 14, height: CONFIG.PLAYER.GROUND_Y - 84 },
+      { x: CONFIG.WIDTH - 14, y: 84, width: 14, height: CONFIG.PLAYER.GROUND_Y - 84 },
+    ];
+
+    // Combined solid colliders for player AABB collision resolution
+    this.colliders = [...this.platforms, ...this.roomBoundaries];
 
     this._initPlaceholderGrid();
   }
@@ -58,7 +78,7 @@ export class PuzzleGame {
 
   update(dt, engine) {
     this.environment.update(dt);
-    this.player.update(dt, this.input, this.platforms);
+    this.player.update(dt, this.input, this.colliders);
 
     const px = this.input.pointer.x;
     const py = this.input.pointer.y;
@@ -88,10 +108,30 @@ export class PuzzleGame {
     this.environment.render(ctx, engine.elapsedTime);
     this._drawHeader(ctx, engine);
     this._drawBoard(ctx);
+    this._drawRoomBoundaries(ctx);
     this._drawPlatforms(ctx);
     this._drawGroundDeck(ctx);
     this.player.render(ctx);
     this._drawFooter(ctx);
+  }
+
+  _drawRoomBoundaries(ctx) {
+    ctx.save();
+    for (const wall of this.roomBoundaries) {
+      // Subtle metallic bulkhead column
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(wall.x, wall.y, wall.width, wall.height);
+
+      // Doorway arch marker at bottom of interior divider walls
+      if (wall.label) {
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.65)';
+        ctx.fillRect(wall.x + 2, wall.y + wall.height - 6, wall.width - 4, 4);
+      }
+    }
+    ctx.restore();
   }
 
   _drawPlatforms(ctx) {
@@ -99,14 +139,17 @@ export class PuzzleGame {
     for (const plat of this.platforms) {
       // Metallic body
       this._roundRect(ctx, plat.x, plat.y, plat.width, plat.height, 5);
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = plat.type === 'bridge' ? '#162844' : '#1e293b';
       ctx.fill();
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = '#475569';
       ctx.stroke();
 
       // Glowing cyan top contact rail
-      ctx.fillStyle = 'rgba(34, 211, 238, 0.75)';
+      ctx.fillStyle =
+        plat.type === 'bridge'
+          ? 'rgba(56, 189, 248, 0.85)'
+          : 'rgba(34, 211, 238, 0.72)';
       ctx.fillRect(plat.x + 6, plat.y + 1, plat.width - 12, 3);
     }
     ctx.restore();
@@ -159,7 +202,7 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 4 — Controls, Gravity & Collision Detection', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 5 — Cyclotron Rings & Connected Rooms', CONFIG.WIDTH / 2, 74);
 
     if (CONFIG.SHOW_DEBUG_HUD) {
       ctx.textAlign = 'left';

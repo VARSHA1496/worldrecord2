@@ -416,6 +416,34 @@ export class CyclotronEnvironment {
       ctx.restore();
     }
 
+    // Inner circular containment ring track with active node indicators
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, 238, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([8, 12]);
+    ctx.lineDashOffset = time * 24;
+    ctx.beginPath();
+    ctx.arc(0, 0, 238, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 12 circular containment node LEDs
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2;
+      const nx = Math.cos(angle) * 238;
+      const ny = Math.sin(angle) * 238;
+      const active = Math.sin(time * 3.2 - i * 0.6) > 0.2;
+      ctx.fillStyle = active ? '#22d3ee' : '#1e293b';
+      ctx.beginPath();
+      ctx.arc(nx, ny, active ? 4 : 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.restore();
 
     // Orbiting charged particle sparks
