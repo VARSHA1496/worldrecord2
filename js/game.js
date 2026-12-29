@@ -11,6 +11,7 @@ import { Level1Tutorial } from './level1.js';
 import { Level2Puzzle } from './level2.js';
 import { Level3SplitLane } from './level3.js';
 import { ChallengeTimer } from './timer.js';
+import { AudioSystem } from './audio.js';
 import { SolarReceiver } from './receivers.js';
 import { TrailObstacle } from './obstacles.js';
 
@@ -59,7 +60,16 @@ export class PuzzleGame {
     this.level3 = new Level3SplitLane();
     this.timer = new ChallengeTimer();
     this.timer.start(1);
+    this.audio = new AudioSystem();
+    this._prevActivatedCount = 0;
+    this._prevHitCount = 0;
+    this._mutePressed = false;
     this.currentLevel = 1;
+
+    // Unlock Web Audio on first user interaction
+    const unlockAudio = () => this.audio.unlock();
+    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
     this.player = new ScientistPlayer(140, CONFIG.PLAYER.GROUND_Y);
     this._resetPressed = false;
     this._levelKeyPressed = false;
@@ -156,8 +166,15 @@ export class PuzzleGame {
     this.environment.update(dt);
     this.sunlight.update(dt);
     this.mirrors.update(dt, this.input);
+    if (this.mirrors.activeMirror || this.input.isKeyDown('KeyQ') || this.input.isKeyDown('KeyE')) {
+      this.audio.playMirrorTick();
+    }
     this.reflection.update(this.mirrors.mirrors, engine.elapsedTime);
     this.receivers.update(dt, this.reflection.segments);
+    if (this.receivers.activatedCount > this._prevActivatedCount) {
+      this.audio.playReceiverActivated();
+    }
+    this._prevActivatedCount = this.receivers.activatedCount;
     let isComplete = false;
     if (this.currentLevel === 1) {
       this.level1.update(dt, this.reflection, this.receivers);
@@ -172,7 +189,20 @@ export class PuzzleGame {
     this.timer.update(dt, isComplete);
     this.player.update(dt, this.input, this.colliders, this.frictionZones);
     this.obstacles.update(dt, engine.elapsedTime, this.player);
+    if (this.obstacles.hitCount > this._prevHitCount || this.particleTrails.isDangerActive) {
+      if (this.obstacles.hitCount > this._prevHitCount) {
+        this.audio.playWarningBeep();
+      }
+    }
+    this._prevHitCount = this.obstacles.hitCount;
     this.particleTrails.update(dt, this.player);
+
+    // Toggle audio mute with M key
+    const mDown = this.input.isKeyDown('KeyM');
+    if (mDown && !this._mutePressed) {
+      this.audio.toggleMute();
+    }
+    this._mutePressed = mDown;
 
     // Switch levels with keys 1 / 2 / 3 or Enter after completing Level 1 / 2
     const key1 = this.input.isKeyDown('Digit1');
@@ -473,6 +503,8 @@ export class PuzzleGame {
       ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = this.obstacles.hitCount > 0 ? '#f87171' : '#94a3b8';
       ctx.fillText(`HAZARD HITS: ${this.obstacles.hitCount}`, 20, 62);
+      ctx.fillStyle = this.audio.enabled ? '#34d399' : '#64748b';
+      ctx.fillText(`AUDIO: ${this.audio.enabled ? 'ON [M]' : 'MUTED [M]'}`, 20, 78);
     }
 
     // Friction status indicator HUD (top-right, below receivers counter)
