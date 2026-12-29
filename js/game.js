@@ -5,6 +5,7 @@ import { SunlightSystem } from './sunlight.js';
 import { MirrorSystem } from './mirrors.js';
 import { ReflectionSystem } from './reflection.js';
 import { ReceiverSystem } from './receivers.js';
+import { ParticleTrailSystem } from './particles.js';
 
 export class PuzzleGame {
   /**
@@ -38,6 +39,10 @@ export class PuzzleGame {
     );
     this.reflection = new ReflectionSystem();
     this.receivers = new ReceiverSystem(
+      CONFIG.WIDTH / 2,
+      this.boardY + this.boardHeight / 2
+    );
+    this.particleTrails = new ParticleTrailSystem(
       CONFIG.WIDTH / 2,
       this.boardY + this.boardHeight / 2
     );
@@ -138,6 +143,7 @@ export class PuzzleGame {
     this.reflection.update(this.mirrors.mirrors, engine.elapsedTime);
     this.receivers.update(dt, this.reflection.segments);
     this.player.update(dt, this.input, this.colliders, this.frictionZones);
+    this.particleTrails.update(dt, this.player);
 
     const px = this.input.pointer.x;
     const py = this.input.pointer.y;
@@ -174,6 +180,7 @@ export class PuzzleGame {
     this.receivers.render(ctx, engine.elapsedTime);
     this.mirrors.render(ctx, engine.elapsedTime);
     this._drawGroundDeck(ctx);
+    this.particleTrails.render(ctx);
     this.player.render(ctx);
     this.sunlight.render(ctx, engine.elapsedTime);
     this._drawFooter(ctx);
@@ -350,7 +357,7 @@ export class PuzzleGame {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_SECONDARY;
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('Phase 13 — Automatic Friction Switching', CONFIG.WIDTH / 2, 74);
+    ctx.fillText('Phase 14 — Radioactive Particle Trails', CONFIG.WIDTH / 2, 74);
 
     // Friction status indicator HUD (top-right, below receivers counter)
     ctx.textAlign = 'right';
